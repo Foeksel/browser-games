@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Memory</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      background: #1a1a2e;
+      font-family: 'Segoe UI', sans-serif;
+      color: #eee;
+    }
+
+    h1 {
+      font-size: 2.5rem;
+      margin-bottom: 0.5rem;
+      letter-spacing: 2px;
+      color: #e94560;
+    }
+
+    #status {
+      font-size: 1.2rem;
+      margin-bottom: 1.5rem;
+      min-height: 1.8rem;
+      color: #a8dadc;
+    }
+
+    #difficulty {
+      display: flex;
+      gap: 0.5rem;
+      margin-bottom: 1rem;
+    }
+
+    .diff-btn {
+      padding: 0.4rem 1rem;
+      border: 2px solid #e94560;
+      border-radius: 8px;
+      background: transparent;
+      color: #e94560;
+      cursor: pointer;
+      font-size: 0.9rem;
+      transition: all 0.15s;
+    }
+
+    .diff-btn.active {
+      background: #e94560;
+      color: #fff;
+    }
+
+    #board {
+      display: grid;
+      gap: 10px;
+    }
+
+    .card {
+      width: 90px;
+      height: 90px;
+      perspective: 600px;
+      cursor: pointer;
+    }
+
+    .card-inner {
+      width: 100%;
+      height: 100%;
+      position: relative;
+      transform-style: preserve-3d;
+      transition: transform 0.4s ease;
+    }
+
+    .card.flipped .card-inner,
+    .card.matched .card-inner {
+      transform: rotateY(180deg);
+    }
+
+    .card-front, .card-back {
+      position: absolute;
+      width: 100%;
+      height: 100%;
+      border-radius: 12px;
+      backface-visibility: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .card-front {
+      background: #16213e;
+      font-size: 2rem;
+      color: #0f3460;
+      font-weight: bold;
+      border: 2px solid #0f3460;
+      transition: background 0.15s;
+    }
+
+    .card:hover:not(.flipped):not(.matched) .card-front {
+      background: #0f3460;
+      border-color: #e94560;
+    }
+
+    .card-back {
+      background: #0f3460;
+      font-size: 2.4rem;
+      transform: rotateY(180deg);
+      border: 2px solid #0f3460;
+    }
+
+    .card.matched .card-back {
+      background: #1a4a3a;
+      border-color: #4caf87;
+      animation: matchPop 0.3s ease;
+    }
+
+    @keyframes matchPop {
+      0%   { transform: rotateY(180deg) scale(1); }
+      50%  { transform: rotateY(180deg) scale(1.15); }
+      100% { transform: rotateY(180deg) scale(1); }
+    }
+
+    #stats {
+      display: flex;
+      gap: 2rem;
+      margin: 1.5rem 0 1rem;
+    }
+
+    .stat-box {
+      text-align: center;
+      background: #16213e;
+      padding: 0.6rem 1.4rem;
+      border-radius: 10px;
+    }
+
+    .stat-box .label { color: #888; font-size: 0.8rem; margin-bottom: 0.2rem; }
+    .stat-box .value { font-size: 1.5rem; font-weight: bold; color: #a8dadc; }
+
+    #reset {
+      padding: 0.6rem 2rem;
+      font-size: 1rem;
+      border: none;
+      border-radius: 8px;
+      background: #e94560;
+      color: #fff;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.1s;
+    }
+
+    #reset:hover { background: #c73652; transform: scale(1.05); }
+
+    #win-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.7);
+      align-items: center;
+      justify-content: center;
+      flex-direction: column;
+      gap: 1rem;
+      z-index: 10;
+    }
+
+    #win-overlay.show { display: flex; }
+
+    #win-overlay h2 {
+      font-size: 2.5rem;
+      color: #e94560;
+      letter-spacing: 2px;
+    }
+
+    #win-overlay p {
+      color: #a8dadc;
+      font-size: 1.2rem;
+    }
+
+    #win-overlay button {
+      padding: 0.7rem 2.5rem;
+      font-size: 1.1rem;
+      border: none;
+      border-radius: 8px;
+      background: #e94560;
+      color: #fff;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.1s;
+    }
+
+    #win-overlay button:hover { background: #c73652; transform: scale(1.05); }
+  </style>
+</head>
+<body>
+
+  <h1>Memory</h1>
+
+  <div id="difficulty">
+    <button class="diff-btn active" onclick="setDifficulty(4)">Easy (4×4)</button>
+    <button class="diff-btn" onclick="setDifficulty(6)">Hard (6×6)</button>
+  </div>
+
+  <div id="status">Flip two cards to find a match!</div>
+
+  <div id="board"></div>
+
+  <div id="stats">
+    <div class="stat-box">
+      <div class="label">Moves</div>
+      <div class="value" id="moves">0</div>
+    </div>
+    <div class="stat-box">
+      <div class="label">Pairs</div>
+      <div class="value" id="pairs">0 / 0</div>
+    </div>
+    <div class="stat-box">
+      <div class="label">Time</div>
+      <div class="value" id="timer">0s</div>
+    </div>
+  </div>
+
+  <button id="reset" onclick="startGame()">New Game</button>
+
+  <div id="win-overlay">
+    <h2>You Win! 🎉</h2>
+    <p id="win-msg"></p>
+    <button onclick="startGame()">Play Again</button>
+  </div>
+
+  <script>
+    const EMOJIS = ['🐶','🐱','🐭','🐹','🐰','🦊','🐻','🐼','🐨','🐯',
+                    '🦁','🐮','🐸','🐵','🐔','🐧','🐦','🦆','🦅','🦉',
+                    '🦋','🐢','🐍','🦎','🦕','🐙','🦑','🦀','🐡','🐬'];
+
+    let gridSize = 4;
+    let cards = [], flipped = [], matched = 0, moves = 0, locked = false;
+    let timerInterval = null, seconds = 0, started = false;
+
+    function setDifficulty(size) {
+      gridSize = size;
+      document.querySelectorAll('.diff-btn').forEach((b, i) => {
+        b.classList.toggle('active', (i === 0 && size === 4) || (i === 1 && size === 6));
+      });
+      startGame();
+    }
+
+    function startGame() {
+      clearInterval(timerInterval);
+      seconds = 0; moves = 0; matched = 0;
+      flipped = []; locked = false; started = false;
+
+      const total = gridSize * gridSize;
+      const pairs = total / 2;
+      const emojis = EMOJIS.slice(0, pairs);
+      cards = shuffle([...emojis, ...emojis]);
+
+      document.getElementById('win-overlay').classList.remove('show');
+      document.getElementById('moves').textContent = '0';
+      document.getElementById('pairs').textContent = `0 / ${pairs}`;
+      document.getElementById('timer').textContent = '0s';
+      document.getElementById('status').textContent = 'Flip two cards to find a match!';
+
+      renderBoard();
+    }
+
+    function shuffle(arr) {
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    function renderBoard() {
+      const board = document.getElementById('board');
+      board.style.gridTemplateColumns = `repeat(${gridSize}, 90px)`;
+      board.innerHTML = '';
+
+      cards.forEach((emoji, i) => {
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.dataset.index = i;
+        card.innerHTML = `
+          <div class="card-inner">
+            <div class="card-front">?</div>
+            <div class="card-back">${emoji}</div>
+          </div>`;
+        card.addEventListener('click', () => flipCard(card, i));
+        board.appendChild(card);
+      });
+    }
+
+    function flipCard(card, index) {
+      if (locked || card.classList.contains('flipped') || card.classList.contains('matched')) return;
+
+      if (!started) {
+        started = true;
+        timerInterval = setInterval(() => {
+          seconds++;
+          document.getElementById('timer').textContent = seconds + 's';
+        }, 1000);
+      }
+
+      card.classList.add('flipped');
+      flipped.push({ card, index });
+
+      if (flipped.length === 2) {
+        locked = true;
+        moves++;
+        document.getElementById('moves').textContent = moves;
+        checkMatch();
+      }
+    }
+
+    function checkMatch() {
+      const [a, b] = flipped;
+      if (cards[a.index] === cards[b.index]) {
+        a.card.classList.add('matched');
+        b.card.classList.add('matched');
+        matched++;
+        const total = (gridSize * gridSize) / 2;
+        document.getElementById('pairs').textContent = `${matched} / ${total}`;
+        document.getElementById('status').textContent = 'Match found!';
+        flipped = [];
+        locked = false;
+        if (matched === total) endGame();
+      } else {
+        document.getElementById('status').textContent = 'No match — try again!';
+        setTimeout(() => {
+          a.card.classList.remove('flipped');
+          b.card.classList.remove('flipped');
+          flipped = [];
+          locked = false;
+          document.getElementById('status').textContent = 'Flip two cards to find a match!';
+        }, 900);
+      }
+    }
+
+    function endGame() {
+      clearInterval(timerInterval);
+      const total = (gridSize * gridSize) / 2;
+      document.getElementById('win-msg').textContent =
+        `Completed in ${moves} moves and ${seconds} seconds!`;
+      setTimeout(() => {
+        document.getElementById('win-overlay').classList.add('show');
+      }, 600);
+    }
+
+    startGame();
+  </script>
+</body>
+</html>
